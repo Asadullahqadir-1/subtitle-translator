@@ -1,0 +1,34 @@
+# Subtitle Translator
+
+Translates SRT subtitle files and keeps every timing exactly the same.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python subtitles.py movie.srt Urdu
+```
+
+## How it works
+
+1. The file is split into captions, and the timings are set aside so the model never sees them.
+2. Captions are translated ten at a time, so nearby lines give context.
+3. Every caption is checked off by number. Missed ones are tried again one by one.
+4. Any that still fail stay in the original language, and you are told which.
+
+## Limits
+
+- Quality depends on the language. Small models are weaker at Urdu than at major European languages.
+- Translate only files you have the right to use.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.
