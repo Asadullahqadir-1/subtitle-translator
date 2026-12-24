@@ -1,4 +1,4 @@
-"""Usage: python subtitles.py movie.srt Urdu      writes movie.urdu.srt"""
+"""Usage: python subtitles.py movie.srt Urdu [ENCODING]      writes movie.urdu.srt"""
 import re
 import sys
 from dataclasses import dataclass
@@ -60,11 +60,25 @@ def translate(captions: list[Caption], language: str, progress=lambda done: None
     return translated, [i + 1 for i in todo if i not in result]
 
 
+def read_file(path: Path, encoding: str | None = None) -> str:
+    """Read UTF-8 and UTF-16. Older encodings must be named, because guessing wrong garbles the text."""
+    data = path.read_bytes()
+    if encoding is None:
+        encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    try:
+        return data.decode(encoding)
+    except LookupError:
+        raise ValueError(f"Unknown encoding: {encoding}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"The file is not {encoding.removesuffix('-sig')}. Add its encoding at the end of the command: "
+                         "cp1252 for Western Europe, cp1256 for Arabic and Urdu, cp1251 for Russian.") from None
+
+
 def main():
-    if len(sys.argv) != 3 or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):
+    if len(sys.argv) not in (3, 4) or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):
         sys.exit(__doc__)
     path, language = Path(sys.argv[1]), sys.argv[2]
-    captions = parse(path.read_text(encoding="utf-8", errors="replace"))
+    captions = parse(read_file(path, *sys.argv[3:]))
     result, failed = translate(captions, language,
                                lambda done: print(f"\r{done}/{len(captions)}", end="", file=sys.stderr))
     out = path.with_suffix(f".{language.lower().replace(' ', '-')}.srt")

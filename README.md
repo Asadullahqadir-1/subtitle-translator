@@ -17,6 +17,7 @@ pip install -r requirements.txt
 
 ```
 python subtitles.py movie.srt Urdu
+python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UTF-8
 ```
 
 ## How it works

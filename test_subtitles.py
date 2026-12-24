@@ -1,7 +1,7 @@
 import pytest
 
 import subtitles
-from subtitles import Line, Lines, build, parse, translate
+from subtitles import Line, Lines, build, parse, read_file, translate
 
 SRT = """\ufeff1\r
 00:00:01,000 --> 00:00:02,500\r
@@ -42,3 +42,17 @@ def test_timings_stay_and_missed_lines_are_retried(monkeypatch):
 def test_wrong_file_is_refused():
     with pytest.raises(ValueError):
         parse("just some text")
+
+
+def test_older_file_encodings_are_read_correctly_or_refused(tmp_path):
+    path = tmp_path / "a.srt"
+    text = "1\n00:00:01,000 --> 00:00:02,000\nCafé señor\n"
+    for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+        path.write_bytes(text.encode(encoding))
+        assert parse(read_file(path))[0].text == "Café señor"
+    path.write_bytes(text.encode("cp1252"))
+    with pytest.raises(ValueError, match="cp1252"):  # guessing could silently garble every line
+        read_file(path)
+    assert parse(read_file(path, "cp1252"))[0].text == "Café señor"
+    with pytest.raises(ValueError, match="nonsense"):
+        read_file(path, "nonsense")
