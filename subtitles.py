@@ -78,10 +78,12 @@ def main():
     if len(sys.argv) not in (3, 4) or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):
         sys.exit(__doc__)
     path, language = Path(sys.argv[1]), sys.argv[2]
+    out = path.with_suffix(f".{language.lower().replace(' ', '-')}.srt")
+    if out.exists():  # it may hold corrections made by hand, and translating again takes a long time
+        raise ValueError(f"{out} already exists. Rename or delete it first.")
     captions = parse(read_file(path, *sys.argv[3:]))
     result, failed = translate(captions, language,
                                lambda done: print(f"\r{done}/{len(captions)}", end="", file=sys.stderr))
-    out = path.with_suffix(f".{language.lower().replace(' ', '-')}.srt")
     out.write_text(build(result), encoding="utf-8")
     print(f"\nSaved {out}")
     if failed:

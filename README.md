@@ -26,6 +26,7 @@ python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UT
 2. Captions are translated ten at a time, so nearby lines give context.
 3. Every caption is checked off by number. Missed ones are tried again one by one.
 4. Any that still fail stay in the original language, and you are told which.
+5. An earlier translation is never overwritten, so your own corrections are safe.
 
 ## Limits
 

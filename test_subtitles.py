@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 import subtitles
@@ -56,3 +58,14 @@ def test_older_file_encodings_are_read_correctly_or_refused(tmp_path):
     assert parse(read_file(path, "cp1252"))[0].text == "Café señor"
     with pytest.raises(ValueError, match="nonsense"):
         read_file(path, "nonsense")
+
+
+def test_an_earlier_translation_is_not_overwritten(tmp_path, monkeypatch):
+    movie, done = tmp_path / "movie.srt", tmp_path / "movie.urdu.srt"
+    movie.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello\n", encoding="utf-8")
+    done.write_text("my corrections", encoding="utf-8")
+    monkeypatch.setattr(subtitles, "ask_json", lambda *a: pytest.fail("the model should not be called"))
+    monkeypatch.setattr(sys, "argv", ["subtitles.py", str(movie), "Urdu"])
+    with pytest.raises(ValueError, match="already exists"):
+        subtitles.main()
+    assert done.read_text(encoding="utf-8") == "my corrections"
