@@ -51,6 +51,11 @@ def build(captions: list[Caption]) -> str:
     return "\n".join(f"{i}\n{c.timing}\n{c.text}\n" for i, c in enumerate(captions, 1))
 
 
+def tags(text: str) -> list[str]:
+    """Tags such as <i>. A lost or broken one would show on the screen or make the rest of the film italic."""
+    return sorted(re.findall(r"</?[a-z][^>]*>", text.lower()))
+
+
 def translate(captions: list[Caption], language: str, progress=lambda done: None) -> tuple[list[Caption], list[int]]:
     """Return the new captions and the numbers of any that could not be translated."""
     result: dict[int, str] = {}
@@ -62,7 +67,8 @@ def translate(captions: list[Caption], language: str, progress=lambda done: None
         for start in range(0, len(missing), size):
             ids = missing[start:start + size]
             reply = ask_json(system, "\n".join(f"{i}: {captions[i].text!r}" for i in ids), Lines)
-            result.update({x.id: x.text.strip() for x in reply.items if x.id in ids and x.text.strip()})
+            result.update({x.id: x.text.strip() for x in reply.items
+                           if x.id in ids and x.text.strip() and tags(x.text) == tags(captions[x.id].text)})
             progress(len(result))
     translated = [Caption(c.timing, result.get(i, c.text)) for i, c in enumerate(captions)]
     return translated, [i + 1 for i in todo if i not in result]

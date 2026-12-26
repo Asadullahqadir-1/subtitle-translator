@@ -77,3 +77,10 @@ def test_reads_web_subtitles():
     assert [(c.timing, c.text) for c in captions] == [
         ("00:00:01,000 --> 00:00:02,500", "<i>Hello</i>"), ("01:00:03,000 --> 01:00:04,000", "Bye")]
     assert parse(build(captions)) == captions
+
+
+def test_a_translation_that_loses_a_tag_is_tried_again(monkeypatch):
+    replies = iter(["<i>Salaam", "<i>Salaam</i>"])
+    monkeypatch.setattr(subtitles, "ask_json", lambda *a: Lines(items=[Line(id=0, text=next(replies))]))
+    result, failed = translate([subtitles.Caption("t", "<i>Hello</i>")], "Urdu")
+    assert result[0].text == "<i>Salaam</i>" and failed == []
