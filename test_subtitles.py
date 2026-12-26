@@ -99,3 +99,13 @@ def test_all_captions_can_be_moved(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["subtitles.py", str(path), "--shift", "soon"])
     with pytest.raises(ValueError, match="number of seconds"):
         subtitles.main()
+
+
+def test_lines_that_are_hard_to_read_are_listed():
+    caption = subtitles.Caption
+    assert subtitles.check(parse(SRT)) == []
+    assert subtitles.check([
+        caption("00:00:01,000 --> 00:00:02,000", "x" * 30), caption("00:00:01,500 --> 00:00:09,000", "<i>" + "x" * 43 + "</i>"),
+        caption("00:00:10,000 --> 00:00:10,000", "Hi"), caption("01:00,000 --> 01:01,000", "<i>" + "x" * 20 + "</i>")]) == [
+        "1: too fast to read (30 characters a second)", "2: starts before line 1 ends",
+        "2: too long (at most 2 rows of 42 characters)", "3: ends before it starts"]

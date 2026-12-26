@@ -1,7 +1,8 @@
 """Usage: python subtitles.py movie.srt Urdu [ENCODING]      writes movie.urdu.srt
        It also reads .vtt files.
        python subtitles.py movie.srt --shift 1.5            writes movie.shifted.srt, with every line 1.5 seconds later
-                                                            (use -1.5 for earlier; needs no model)"""
+                                                            (use -1.5 for earlier; needs no model)
+       python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
 import re
 import sys
 from dataclasses import dataclass
@@ -107,6 +108,30 @@ def shift(captions: list[Caption], seconds: float) -> list[Caption]:
     return result
 
 
+def seconds(time: str) -> float:
+    parts = [float(p) for p in time.replace(",", ".").split(":")]
+    return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
+
+
+def check(captions: list[Caption]) -> list[str]:
+    """Problems a viewer would notice. The limits are common subtitle guidelines, not strict rules."""
+    found, last_end = [], 0.0
+    for number, c in enumerate(captions, 1):
+        start, end = (seconds(time) for time in re.findall(TIME, c.timing)[:2])
+        lines = re.sub(r"</?[a-z][^>]*>", "", c.text, flags=re.IGNORECASE).split("\n")
+        length = sum(len(line) for line in lines)
+        if end <= start:
+            found.append(f"{number}: ends before it starts")
+        elif length / (end - start) > 20:
+            found.append(f"{number}: too fast to read ({length / (end - start):.0f} characters a second)")
+        if start < last_end:
+            found.append(f"{number}: starts before line {number - 1} ends")
+        if len(lines) > 2 or max(map(len, lines)) > 42:
+            found.append(f"{number}: too long (at most 2 rows of 42 characters)")
+        last_end = end
+    return found
+
+
 def shift_file(path: Path, amount: str, encoding: str | None = None) -> None:
     if not re.fullmatch(r"[+-]?\d+(\.\d+)?", amount):
         raise ValueError("--shift needs a number of seconds, such as 1.5 or -2.")
@@ -120,6 +145,9 @@ def shift_file(path: Path, amount: str, encoding: str | None = None) -> None:
 
 
 def main():
+    if len(sys.argv) in (3, 4) and sys.argv[2] == "--check":
+        print("\n".join(check(parse(read_file(Path(sys.argv[1]), *sys.argv[3:])))) or "No problems found.")
+        return
     if len(sys.argv) in (4, 5) and sys.argv[2] == "--shift":
         return shift_file(Path(sys.argv[1]), *sys.argv[3:])
     if len(sys.argv) not in (3, 4) or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):
