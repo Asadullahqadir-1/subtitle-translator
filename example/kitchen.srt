@@ -1,0 +1,17 @@
+1
+00:00:01,000 --> 00:00:03,000
+Did you feed the cat?
+
+2
+00:00:03,500 --> 00:00:06,000
+<i>She has been sitting by the door
+since this morning.</i>
+
+3
+00:00:06,500 --> 00:00:08,000
+Not yet. We ran out of fish.
+
+4
+00:00:08,500 --> 00:00:10,500
+Then get your coat.
+The shop closes at 6.
