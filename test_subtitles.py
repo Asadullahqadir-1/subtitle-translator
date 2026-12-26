@@ -84,3 +84,18 @@ def test_a_translation_that_loses_a_tag_is_tried_again(monkeypatch):
     monkeypatch.setattr(subtitles, "ask_json", lambda *a: Lines(items=[Line(id=0, text=next(replies))]))
     result, failed = translate([subtitles.Caption("t", "<i>Hello</i>")], "Urdu")
     assert result[0].text == "<i>Salaam</i>" and failed == []
+
+
+def test_all_captions_can_be_moved(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "film.srt"
+    path.write_text(SRT, encoding="utf-8")
+    times = lambda seconds: [c.timing for c in subtitles.shift(parse(SRT), seconds)]
+    assert times(3599.5)[0] == "01:00:00,500 --> 01:00:02,000"
+    assert times(-2)[:2] == ["00:00:00,000 --> 00:00:00,500", "00:00:01,000 --> 00:00:02,000"]
+    monkeypatch.setattr(sys, "argv", ["subtitles.py", str(path), "--shift", "-2.5"])
+    subtitles.main()
+    assert "without 1 line(s)" in capsys.readouterr().out
+    assert len(parse((tmp_path / "film.shifted.srt").read_text(encoding="utf-8"))) == 2
+    monkeypatch.setattr(sys, "argv", ["subtitles.py", str(path), "--shift", "soon"])
+    with pytest.raises(ValueError, match="number of seconds"):
+        subtitles.main()

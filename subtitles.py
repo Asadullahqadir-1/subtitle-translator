@@ -1,5 +1,7 @@
 """Usage: python subtitles.py movie.srt Urdu [ENCODING]      writes movie.urdu.srt
-       It also reads .vtt files."""
+       It also reads .vtt files.
+       python subtitles.py movie.srt --shift 1.5            writes movie.shifted.srt, with every line 1.5 seconds later
+                                                            (use -1.5 for earlier; needs no model)"""
 import re
 import sys
 from dataclasses import dataclass
@@ -88,7 +90,38 @@ def read_file(path: Path, encoding: str | None = None) -> str:
                          "cp1252 for Western Europe, cp1256 for Arabic and Urdu, cp1251 for Russian.") from None
 
 
+def shift(captions: list[Caption], seconds: float) -> list[Caption]:
+    """Move every caption. Captions that would end before the film starts are dropped."""
+    def move(time: str) -> int:
+        *hours, minutes, rest = time.replace(".", ",").split(":")
+        whole, part = rest.split(",")
+        return (int(hours[0] if hours else 0) * 3600 + int(minutes) * 60 + int(whole)) * 1000 + int(part.ljust(3, "0")) + round(seconds * 1000)
+
+    def show(ms: int) -> str:
+        return f"{ms // 3_600_000:02}:{ms // 60_000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+    result = []
+    for c in captions:
+        start, end = (move(time) for time in re.findall(TIME, c.timing)[:2])
+        if end > 0:
+            result.append(Caption(f"{show(max(start, 0))} --> {show(end)}", c.text))
+    return result
+
+
+def shift_file(path: Path, amount: str, encoding: str | None = None) -> None:
+    if not re.fullmatch(r"[+-]?\d+(\.\d+)?", amount):
+        raise ValueError("--shift needs a number of seconds, such as 1.5 or -2.")
+    out = path.with_suffix(".shifted.srt")
+    if out.exists():
+        raise ValueError(f"{out} already exists. Rename or delete it first.")
+    captions = parse(read_file(path, encoding))
+    moved = shift(captions, float(amount))
+    out.write_text(build(moved), encoding="utf-8")
+    print(f"Saved {out}" + (f" without {len(captions) - len(moved)} line(s) that would come before the start" if len(moved) < len(captions) else ""))
+
+
 def main():
+    if len(sys.argv) in (4, 5) and sys.argv[2] == "--shift":
+        return shift_file(Path(sys.argv[1]), *sys.argv[3:])
     if len(sys.argv) not in (3, 4) or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):
         sys.exit(__doc__)
     path, language = Path(sys.argv[1]), sys.argv[2]
