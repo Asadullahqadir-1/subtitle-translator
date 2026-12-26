@@ -1,4 +1,5 @@
-"""Usage: python subtitles.py movie.srt Urdu [ENCODING]      writes movie.urdu.srt"""
+"""Usage: python subtitles.py movie.srt Urdu [ENCODING]      writes movie.urdu.srt
+       It also reads .vtt files."""
 import re
 import sys
 from dataclasses import dataclass
@@ -9,7 +10,8 @@ from pydantic import BaseModel
 from llm import ask_json, run_cli
 
 BATCH = 10
-TIMING = re.compile(r"\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}.*")
+TIME = r"(?:\d{1,2}:)?\d{2}:\d{2}[,.]\d{1,3}"  # .vtt files may leave out the hours
+TIMING = re.compile(rf"{TIME}\s*-->\s*{TIME}.*")
 
 
 @dataclass
@@ -28,15 +30,21 @@ class Lines(BaseModel):
 
 
 def parse(srt: str) -> list[Caption]:
-    captions = []
+    captions, vtt = [], srt.lstrip("\ufeff").startswith("WEBVTT")
     for block in re.split(r"\n\s*\n", srt.lstrip("\ufeff").replace("\r\n", "\n").strip()):
         lines = block.split("\n")
         at = next((i for i, line in enumerate(lines[:2]) if TIMING.fullmatch(line.strip())), None)
         if at is not None:
-            captions.append(Caption(lines[at].strip(), "\n".join(lines[at + 1:]).strip()))
+            captions.append(Caption(srt_timing(lines[at]) if vtt else lines[at].strip(), "\n".join(lines[at + 1:]).strip()))
     if not captions:
         raise ValueError("No subtitles were found. Is this an .srt file?")
     return captions
+
+
+def srt_timing(timing: str) -> str:
+    """Write a .vtt timing the .srt way: with hours, a comma, and no position settings."""
+    times = re.findall(TIME, timing)[:2]
+    return " --> ".join((t if t.count(":") == 2 else "00:" + t).replace(".", ",") for t in times)
 
 
 def build(captions: list[Caption]) -> str:

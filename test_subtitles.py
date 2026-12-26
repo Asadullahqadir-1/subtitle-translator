@@ -69,3 +69,11 @@ def test_an_earlier_translation_is_not_overwritten(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="already exists"):
         subtitles.main()
     assert done.read_text(encoding="utf-8") == "my corrections"
+
+
+def test_reads_web_subtitles():
+    vtt = "WEBVTT - my film\n\nNOTE made by hand\n\nintro\n00:01.000 --> 00:02.500 line:10%\n<i>Hello</i>\n\n01:00:03.000 --> 01:00:04.000\nBye\n"
+    captions = parse(vtt)
+    assert [(c.timing, c.text) for c in captions] == [
+        ("00:00:01,000 --> 00:00:02,500", "<i>Hello</i>"), ("01:00:03,000 --> 01:00:04,000", "Bye")]
+    assert parse(build(captions)) == captions

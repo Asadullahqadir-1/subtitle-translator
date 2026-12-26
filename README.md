@@ -20,6 +20,8 @@ python subtitles.py movie.srt Urdu
 python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UTF-8
 ```
 
+It also reads `.vtt` files from websites. The result is always an `.srt` file.
+
 ## How it works
 
 1. The file is split into captions, and the timings are set aside so the model never sees them.
