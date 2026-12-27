@@ -115,3 +115,10 @@ def test_plain_text_has_words_and_paragraphs_only():
     caption = lambda start, end, text: subtitles.Caption(f"00:00:{start:02},000 --> 00:00:{end:02},000", text)
     captions = [caption(1, 2, "<i>Hello</i>\nthere."), caption(3, 4, "Come in."), caption(9, 10, "Later."), caption(20, 21, "")]
     assert subtitles.plain_text(captions) == "Hello there. Come in.\n\nLater.\n"
+
+
+def test_overlaps_are_repaired():
+    srt = "1\n00:00:05,000 --> 00:00:09,000\nSecond\n\n2\n00:00:01,000 --> 00:00:06,500\nFirst\n"
+    fixed = subtitles.fix(parse(srt))
+    assert [(c.timing, c.text) for c in fixed] == [("00:00:01,000 --> 00:00:05,000", "First"), ("00:00:05,000 --> 00:00:09,000", "Second")]
+    assert subtitles.check(fixed) == []

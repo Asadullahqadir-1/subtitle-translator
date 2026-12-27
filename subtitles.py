@@ -2,6 +2,7 @@
        It also reads .vtt files.
        python subtitles.py movie.srt --shift 1.5            writes movie.shifted.srt, with every line 1.5 seconds later
                                                             (use -1.5 for earlier; needs no model)
+       python subtitles.py movie.srt --fix                  writes movie.fixed.srt, sorted and without overlaps
        python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
 import re
@@ -92,6 +93,10 @@ def read_file(path: Path, encoding: str | None = None) -> str:
                          "cp1252 for Western Europe, cp1256 for Arabic and Urdu, cp1251 for Russian.") from None
 
 
+def show(ms: int) -> str:
+    return f"{ms // 3_600_000:02}:{ms // 60_000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
 def shift(captions: list[Caption], seconds: float) -> list[Caption]:
     """Move every caption. Captions that would end before the film starts are dropped."""
     def move(time: str) -> int:
@@ -99,8 +104,6 @@ def shift(captions: list[Caption], seconds: float) -> list[Caption]:
         whole, part = rest.split(",")
         return (int(hours[0] if hours else 0) * 3600 + int(minutes) * 60 + int(whole)) * 1000 + int(part.ljust(3, "0")) + round(seconds * 1000)
 
-    def show(ms: int) -> str:
-        return f"{ms // 3_600_000:02}:{ms // 60_000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
     result = []
     for c in captions:
         start, end = (move(time) for time in re.findall(TIME, c.timing)[:2])
@@ -112,6 +115,16 @@ def shift(captions: list[Caption], seconds: float) -> list[Caption]:
 def seconds(time: str) -> float:
     parts = [float(p) for p in time.replace(",", ".").split(":")]
     return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
+
+
+def fix(captions: list[Caption]) -> list[Caption]:
+    """Put the captions in order, and end each one before the next begins."""
+    timed = sorted(([round(1000 * seconds(t)) for t in re.findall(TIME, c.timing)[:2]] + [c.text] for c in captions), key=lambda c: c[0])
+    for current, following in zip(timed, timed[1:]):
+        # Two captions that start together cannot be separated by ending the first one earlier
+        if current[0] < following[0] < current[1]:
+            current[1] = following[0]
+    return [Caption(f"{show(start)} --> {show(end)}", text) for start, end, text in timed]
 
 
 def check(captions: list[Caption]) -> list[str]:
@@ -170,6 +183,9 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--check":
         print("\n".join(check(parse(read_file(Path(sys.argv[1]), *sys.argv[3:])))) or "No problems found.")
         return
+    if len(sys.argv) in (3, 4) and sys.argv[2] == "--fix":
+        path = Path(sys.argv[1])
+        return new_file(path.with_suffix(".fixed.srt"), build(fix(parse(read_file(path, *sys.argv[3:])))))
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--text":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".txt"), plain_text(parse(read_file(path, *sys.argv[3:]))))
