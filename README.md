@@ -26,7 +26,8 @@ python subtitles.py movie.urdu.srt --check           # lines that are too fast, 
 python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UTF-8
 ```
 
-It also reads `.vtt` files from websites. The result is always an `.srt` file.
+It also reads `.vtt` files from websites. A translation is always an `.srt` file.
+Use `--vtt` to turn it into a `.vtt` file for a web page.
 
 ## How it works
 

@@ -131,3 +131,10 @@ def test_drifting_subtitles_are_stretched(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["subtitles.py", str(tmp_path / "a.srt"), "--speed", "9"])
     with pytest.raises(ValueError, match="from 0.5 to 2"):
         subtitles.main()
+
+
+def test_vtt_for_web_pages():
+    captions = parse("1\n00:00:01,000 --> 00:00:02,500\n{\\an8}Hello\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n")
+    text = subtitles.build_vtt(captions)
+    assert text == "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello\n\n00:00:03.000 --> 00:00:04.000\nBye\n"
+    assert [c.text for c in parse(text)] == ["Hello", "Bye"]

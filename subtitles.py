@@ -5,6 +5,7 @@
        python subtitles.py movie.srt --speed 0.959          for lines that fit at first but come later and later:
                                                             multiplies every time (0.959 is 25 to 23.976 frames a second, 1.0427 the reverse)
        python subtitles.py movie.srt --fix                  writes movie.fixed.srt, sorted and without overlaps
+       python subtitles.py movie.srt --vtt                  writes movie.vtt, for video on a web page
        python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
 import re
@@ -56,6 +57,15 @@ def srt_timing(timing: str) -> str:
 
 def build(captions: list[Caption]) -> str:
     return "\n".join(f"{i}\n{c.timing}\n{c.text}\n" for i, c in enumerate(captions, 1))
+
+
+def build_vtt(captions: list[Caption]) -> str:
+    """Browsers want a heading, full stops in the times, and no position notes that only .srt players know."""
+    lines = ["WEBVTT\n"]
+    for c in captions:
+        start, end = (t.replace(",", ".") for t in re.findall(TIME, c.timing)[:2])
+        lines.append(f"{start} --> {end}\n{re.sub(r'{[^}]*}', '', c.text)}\n")
+    return "\n".join(lines)
 
 
 def tags(text: str) -> list[str]:
@@ -199,6 +209,9 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--fix":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".fixed.srt"), build(fix(parse(read_file(path, *sys.argv[3:])))))
+    if len(sys.argv) in (3, 4) and sys.argv[2] == "--vtt":
+        path = Path(sys.argv[1])
+        return new_file(path.with_suffix(".vtt"), build_vtt(parse(read_file(path, *sys.argv[3:]))))
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--text":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".txt"), plain_text(parse(read_file(path, *sys.argv[3:]))))
