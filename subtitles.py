@@ -2,6 +2,7 @@
        It also reads .vtt files.
        python subtitles.py movie.srt --shift 1.5            writes movie.shifted.srt, with every line 1.5 seconds later
                                                             (use -1.5 for earlier; needs no model)
+       python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
 import re
 import sys
@@ -132,6 +133,27 @@ def check(captions: list[Caption]) -> list[str]:
     return found
 
 
+def plain_text(captions: list[Caption]) -> str:
+    """Only the words, without tags. A new paragraph starts after a pause of three seconds."""
+    paragraphs, last_end = [[]], None
+    for c in captions:
+        start, end = (seconds(time) for time in re.findall(TIME, c.timing)[:2])
+        words = " ".join(re.sub(r"</?[a-z][^>]*>", "", c.text, flags=re.IGNORECASE).split())
+        if last_end is not None and start - last_end >= 3 and paragraphs[-1]:
+            paragraphs.append([])
+        if words:
+            paragraphs[-1].append(words)
+        last_end = end
+    return "\n\n".join(" ".join(p) for p in paragraphs if p) + "\n"
+
+
+def new_file(path: Path, text: str) -> None:
+    if path.exists():
+        raise ValueError(f"{path} already exists. Rename or delete it first.")
+    path.write_text(text, encoding="utf-8")
+    print(f"Saved {path}")
+
+
 def shift_file(path: Path, amount: str, encoding: str | None = None) -> None:
     if not re.fullmatch(r"[+-]?\d+(\.\d+)?", amount):
         raise ValueError("--shift needs a number of seconds, such as 1.5 or -2.")
@@ -148,6 +170,9 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--check":
         print("\n".join(check(parse(read_file(Path(sys.argv[1]), *sys.argv[3:])))) or "No problems found.")
         return
+    if len(sys.argv) in (3, 4) and sys.argv[2] == "--text":
+        path = Path(sys.argv[1])
+        return new_file(path.with_suffix(".txt"), plain_text(parse(read_file(path, *sys.argv[3:]))))
     if len(sys.argv) in (4, 5) and sys.argv[2] == "--shift":
         return shift_file(Path(sys.argv[1]), *sys.argv[3:])
     if len(sys.argv) not in (3, 4) or not re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)*", sys.argv[2]):

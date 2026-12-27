@@ -19,6 +19,7 @@ pip install -r requirements.txt
 python subtitles.py example/kitchen.srt Urdu
 python subtitles.py movie.srt Urdu
 python subtitles.py movie.srt --shift 1.5            # lines come 1.5 seconds later, no model needed
+python subtitles.py movie.srt --text                 # only the words, to read or search
 python subtitles.py movie.urdu.srt --check           # lines that are too fast, too long or overlap
 python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UTF-8
 ```

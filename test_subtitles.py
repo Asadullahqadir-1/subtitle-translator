@@ -109,3 +109,9 @@ def test_lines_that_are_hard_to_read_are_listed():
         caption("00:00:10,000 --> 00:00:10,000", "Hi"), caption("01:00,000 --> 01:01,000", "<i>" + "x" * 20 + "</i>")]) == [
         "1: too fast to read (30 characters a second)", "2: starts before line 1 ends",
         "2: too long (at most 2 rows of 42 characters)", "3: ends before it starts"]
+
+
+def test_plain_text_has_words_and_paragraphs_only():
+    caption = lambda start, end, text: subtitles.Caption(f"00:00:{start:02},000 --> 00:00:{end:02},000", text)
+    captions = [caption(1, 2, "<i>Hello</i>\nthere."), caption(3, 4, "Come in."), caption(9, 10, "Later."), caption(20, 21, "")]
+    assert subtitles.plain_text(captions) == "Hello there. Come in.\n\nLater.\n"
