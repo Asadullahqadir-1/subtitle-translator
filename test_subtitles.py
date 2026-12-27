@@ -138,3 +138,11 @@ def test_vtt_for_web_pages():
     text = subtitles.build_vtt(captions)
     assert text == "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello\n\n00:00:03.000 --> 00:00:04.000\nBye\n"
     assert [c.text for c in parse(text)] == ["Hello", "Bye"]
+
+
+def test_two_languages_are_shown_together():
+    one, two = parse(SRT), parse(SRT.replace("Bye", "خدا حافظ"))
+    both = subtitles.together(one, two)
+    assert both[2].text == "Bye\n<i>خدا حافظ</i>" and both[1].text == "12"
+    with pytest.raises(ValueError, match="different timings"):
+        subtitles.together(one, two[:2])

@@ -5,6 +5,7 @@
        python subtitles.py movie.srt --speed 0.959          for lines that fit at first but come later and later:
                                                             multiplies every time (0.959 is 25 to 23.976 frames a second, 1.0427 the reverse)
        python subtitles.py movie.srt --fix                  writes movie.fixed.srt, sorted and without overlaps
+       python subtitles.py movie.srt --with movie.urdu.srt  writes movie.both.srt, with both languages on the screen
        python subtitles.py movie.srt --vtt                  writes movie.vtt, for video on a web page
        python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
@@ -135,6 +136,13 @@ def stretch(captions: list[Caption], factor: float) -> list[Caption]:
     return [Caption(" --> ".join(times(c)), c.text) for c in captions]
 
 
+def together(first: list[Caption], second: list[Caption]) -> list[Caption]:
+    """Both files must have the same timings, as a translation made with this program has."""
+    if [re.findall(TIME, c.timing)[:2] for c in first] != [re.findall(TIME, c.timing)[:2] for c in second]:
+        raise ValueError("The two files have different timings, so their lines cannot be paired.")
+    return [Caption(a.timing, a.text if a.text == b.text else f"{a.text}\n<i>{b.text}</i>") for a, b in zip(first, second)]
+
+
 def fix(captions: list[Caption]) -> list[Caption]:
     """Put the captions in order, and end each one before the next begins."""
     timed = sorted(([round(1000 * seconds(t)) for t in re.findall(TIME, c.timing)[:2]] + [c.text] for c in captions), key=lambda c: c[0])
@@ -209,6 +217,9 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--fix":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".fixed.srt"), build(fix(parse(read_file(path, *sys.argv[3:])))))
+    if len(sys.argv) == 4 and sys.argv[2] == "--with":
+        path = Path(sys.argv[1])
+        return new_file(path.with_suffix(".both.srt"), build(together(*(parse(read_file(p)) for p in (path, Path(sys.argv[3]))))))
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--vtt":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".vtt"), build_vtt(parse(read_file(path, *sys.argv[3:]))))
