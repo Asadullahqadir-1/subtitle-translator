@@ -2,6 +2,8 @@
        It also reads .vtt files.
        python subtitles.py movie.srt --shift 1.5            writes movie.shifted.srt, with every line 1.5 seconds later
                                                             (use -1.5 for earlier; needs no model)
+       python subtitles.py movie.srt --speed 0.959          for lines that fit at first but come later and later:
+                                                            multiplies every time (0.959 is 25 to 23.976 frames a second, 1.0427 the reverse)
        python subtitles.py movie.srt --fix                  writes movie.fixed.srt, sorted and without overlaps
        python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
@@ -117,6 +119,12 @@ def seconds(time: str) -> float:
     return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
 
 
+def stretch(captions: list[Caption], factor: float) -> list[Caption]:
+    """Multiply every time, for a film that plays at another speed than the one the subtitles were made for."""
+    times = lambda c: [show(round(1000 * seconds(t) * factor)) for t in re.findall(TIME, c.timing)[:2]]
+    return [Caption(" --> ".join(times(c)), c.text) for c in captions]
+
+
 def fix(captions: list[Caption]) -> list[Caption]:
     """Put the captions in order, and end each one before the next begins."""
     timed = sorted(([round(1000 * seconds(t)) for t in re.findall(TIME, c.timing)[:2]] + [c.text] for c in captions), key=lambda c: c[0])
@@ -183,6 +191,11 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--check":
         print("\n".join(check(parse(read_file(Path(sys.argv[1]), *sys.argv[3:])))) or "No problems found.")
         return
+    if len(sys.argv) in (4, 5) and sys.argv[2] == "--speed":
+        path, factor = Path(sys.argv[1]), sys.argv[3]
+        if not re.fullmatch(r"\d+(\.\d+)?", factor) or not 0.5 <= float(factor) <= 2:
+            raise ValueError("--speed needs a number from 0.5 to 2, such as 0.959.")
+        return new_file(path.with_suffix(".speed.srt"), build(stretch(parse(read_file(path, *sys.argv[4:])), float(factor))))
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--fix":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".fixed.srt"), build(fix(parse(read_file(path, *sys.argv[3:])))))

@@ -122,3 +122,12 @@ def test_overlaps_are_repaired():
     fixed = subtitles.fix(parse(srt))
     assert [(c.timing, c.text) for c in fixed] == [("00:00:01,000 --> 00:00:05,000", "First"), ("00:00:05,000 --> 00:00:09,000", "Second")]
     assert subtitles.check(fixed) == []
+
+
+def test_drifting_subtitles_are_stretched(tmp_path, monkeypatch):
+    captions = parse("1\n00:00:10,000 --> 01:00:00,000\nHi\n")
+    assert subtitles.stretch(captions, 0.5)[0].timing == "00:00:05,000 --> 00:30:00,000"
+    (tmp_path / "a.srt").write_text(build(captions))
+    monkeypatch.setattr(sys, "argv", ["subtitles.py", str(tmp_path / "a.srt"), "--speed", "9"])
+    with pytest.raises(ValueError, match="from 0.5 to 2"):
+        subtitles.main()
