@@ -25,6 +25,7 @@ python subtitles.py movie.srt --shift 1.5            # lines come 1.5 seconds la
 python subtitles.py movie.srt --speed 0.959          # for lines that come later and later
 python subtitles.py movie.srt --fix                  # puts lines in order and removes overlaps
 python subtitles.py movie.srt --with movie.urdu.srt  # both languages on the screen
+python subtitles.py part1.srt --join part2.srt 3120  # part 2 starts 3120 seconds into the film
 python subtitles.py movie.srt --text                 # only the words, to read or search
 python subtitles.py movie.urdu.srt --check           # lines that are too fast, too long or overlap
 python subtitles.py old-movie.srt Urdu cp1252     # an older file that is not UTF-8

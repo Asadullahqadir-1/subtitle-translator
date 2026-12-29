@@ -6,6 +6,7 @@
                                                             multiplies every time (0.959 is 25 to 23.976 frames a second, 1.0427 the reverse)
        python subtitles.py movie.srt --fix                  writes movie.fixed.srt, sorted and without overlaps
        python subtitles.py movie.srt --with movie.urdu.srt  writes movie.both.srt, with both languages on the screen
+       python subtitles.py part1.srt --join part2.srt 3120  writes part1.joined.srt; part 2 starts 3120 seconds into the whole film
        python subtitles.py movie.srt --vtt                  writes movie.vtt, for video on a web page
        python subtitles.py movie.srt --text                 writes movie.txt with only the words
        python subtitles.py movie.urdu.srt --check           lists lines that are hard to read or overlap"""
@@ -145,6 +146,14 @@ def together(first: list[Caption], second: list[Caption]) -> list[Caption]:
     return [Caption(a.timing, a.text if a.text == b.text else f"{a.text}\n<i>{b.text}</i>") for a, b in zip(first, second)]
 
 
+def join(first: list[Caption], second: list[Caption], start: float) -> list[Caption]:
+    """Put part two after part one. `start` is where the second video begins, in seconds."""
+    last = max(seconds(re.findall(TIME, c.timing)[1]) for c in first)
+    if start < last:
+        raise ValueError(f"Part 1 has subtitles until {last:g} seconds, so part 2 cannot start at {start:g}.")
+    return first + shift(second, start)
+
+
 def fix(captions: list[Caption]) -> list[Caption]:
     """Put the captions in order, and end each one before the next begins."""
     timed = sorted(([round(1000 * seconds(t)) for t in re.findall(TIME, c.timing)[:2]] + [c.text] for c in captions), key=lambda c: c[0])
@@ -222,6 +231,11 @@ def main():
     if len(sys.argv) == 4 and sys.argv[2] == "--with":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".both.srt"), build(together(*(parse(read_file(p)) for p in (path, Path(sys.argv[3]))))))
+    if len(sys.argv) == 5 and sys.argv[2] == "--join":
+        path, start = Path(sys.argv[1]), sys.argv[4]
+        if not re.fullmatch(r"\d+(\.\d+)?", start):
+            raise ValueError("--join needs the length of part 1 in seconds, such as 3120.")
+        return new_file(path.with_suffix(".joined.srt"), build(join(*(parse(read_file(p)) for p in (path, Path(sys.argv[3]))), float(start))))
     if len(sys.argv) in (3, 4) and sys.argv[2] == "--vtt":
         path = Path(sys.argv[1])
         return new_file(path.with_suffix(".vtt"), build_vtt(parse(read_file(path, *sys.argv[3:]))))

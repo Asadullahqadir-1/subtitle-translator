@@ -156,3 +156,10 @@ def test_an_empty_line_inside_a_subtitle_loses_nothing():
 
 def test_short_times_are_written_in_full_for_the_web():
     assert "00:00:01.500 --> 01:00:02.000" in subtitles.build_vtt(parse("1\n0:00:01,5 --> 1:00:02,000\nHi"))
+
+
+def test_two_parts_become_one():
+    part = parse("1\n00:00:01,000 --> 00:00:02,000\nHi")
+    assert [c.timing for c in subtitles.join(part, part, 60)] == ["00:00:01,000 --> 00:00:02,000", "00:01:01,000 --> 00:01:02,000"]
+    with pytest.raises(ValueError, match="cannot start"):
+        subtitles.join(part, part, 1)
