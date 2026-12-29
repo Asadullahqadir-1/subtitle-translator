@@ -66,7 +66,7 @@ def build_vtt(captions: list[Caption]) -> str:
     """Browsers want a heading, full stops in the times, and no position notes that only .srt players know."""
     lines = ["WEBVTT\n"]
     for c in captions:
-        start, end = (t.replace(",", ".") for t in re.findall(TIME, c.timing)[:2])
+        start, end = (show(round(1000 * seconds(t))).replace(",", ".") for t in re.findall(TIME, c.timing)[:2])
         lines.append(f"{start} --> {end}\n{re.sub(r'{[^}]*}', '', c.text)}\n")
     return "\n".join(lines)
 
