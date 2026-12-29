@@ -45,6 +45,8 @@ def parse(srt: str) -> list[Caption]:
         at = next((i for i, line in enumerate(lines[:2]) if TIMING.fullmatch(line.strip())), None)
         if at is not None:
             captions.append(Caption(srt_timing(lines[at]) if vtt else lines[at].strip(), "\n".join(lines[at + 1:]).strip()))
+        elif captions and not vtt and not block.strip().isdecimal():  # .vtt files have notes between the captions
+            captions[-1].text = f"{captions[-1].text}\n{block.strip()}".strip()
     if not captions:
         raise ValueError("No subtitles were found. Is this an .srt file?")
     return captions

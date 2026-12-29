@@ -146,3 +146,9 @@ def test_two_languages_are_shown_together():
     assert both[2].text == "Bye\n<i>خدا حافظ</i>" and both[1].text == "12"
     with pytest.raises(ValueError, match="different timings"):
         subtitles.together(one, two[:2])
+
+
+def test_an_empty_line_inside_a_subtitle_loses_nothing():
+    text = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\nWorld\n\n2\n00:00:03,000 --> 00:00:04,000\nBye"
+    assert [c.text for c in parse(text)] == ["Hello\nWorld", "Bye"]
+    assert [c.text for c in parse("WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n\nNOTE for the editor")] == ["Hi"]
